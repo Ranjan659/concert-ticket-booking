@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TicketTier {
+  id                String    @id // "VIP", "FRONT_ROW", "GA"
+  name              String
+  priceUsd          Int
+  totalQuantity     Int
+  availableQuantity Int
+  updatedAt         DateTime  @updatedAt
+  bookings          Booking[]
+}
+
+model Booking {
+  id             String     @id @default(uuid())
+  userId         String
+  userName       String
+  tierId         String
+  tier           TicketTier @relation(fields: [tierId], references: [id])
+  quantity       Int
+  totalPriceUsd  Int
+  status         String     @default("CONFIRMED")
+  idempotencyKey String     @unique
+  createdAt      DateTime   @default(now())
+}
+
+model IdempotencyKey {
+  key          String   @id
+  statusCode   Int
+  responseBody Json
+  createdAt    DateTime @default(now())
+}
