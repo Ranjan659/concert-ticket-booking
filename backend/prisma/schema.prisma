@@ -32,6 +32,7 @@ model Booking {
 
 model IdempotencyKey {
   key          String   @id
+  requestHash  String
   statusCode   Int
   responseBody Json
   createdAt    DateTime @default(now())
