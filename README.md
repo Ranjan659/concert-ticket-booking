@@ -4,13 +4,15 @@
 
 An end-to-end concert ticket booking app where users around the world can view ticket tiers and book one or more tickets. Its main goal is that inventory is never oversold, even when many people book at once.
 
-| Tier | Price |
-| --- | --- |
-| VIP | $100 |
-| Front Row | $50 |
-| General Admission (GA) | $10 |
+| Tier | Price (USD) | Total Seeded |
+| --- | ---: | ---: |
+| VIP | $100 | 50 |
+| Front Row | $50 | 100 |
+| General Admission (GA) | $10 | 500 |
+| **Total** | | **650** |
 
 Users are mocked, payments are simulated and prices are in USD.
+
 
 **Stack:** Node.js, Express, TypeScript, PostgreSQL (Neon or Docker), Prisma, Vitest, Supertest. React, TypeScript, Vite and Tailwind CSS for the frontend.
 
@@ -134,6 +136,19 @@ Open the URL Vite prints, usually `http://localhost:5173`. The frontend calls `h
 { "userId": "user-123", "userName": "John Doe", "tierId": "VIP", "quantity": 2 }
 ```
 
+### Create a booking
+
+```bash
+curl -X POST http://localhost:3000/api/bookings \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: booking-request-001" \
+  -d '{
+    "userId": "usr-np-01",
+    "tierId": "VIP",
+    "quantity": 2
+  }'
+```
+
 Add `"simulatePaymentFailure": true` to simulate a declined payment.
 
 `userId`, `userName` and `tierId` must be non-empty strings, `quantity` a whole number of at least 1, and `Idempotency-Key` at most 255 characters.
@@ -182,9 +197,33 @@ Errors have the form `{ "error": { "code": "...", "message": "..." } }`:
 - **Availability:** refreshed every 5 seconds and after each booking attempt. The server makes the final check.
 - **Feedback:** loading, submitting, success and error states; sold-out tiers are disabled.
 
+
+
 ## Testing
 
 The tests delete all bookings and idempotency keys, so use a separate database: a separate Neon branch, or a `tickets_test` database with Docker.
+
+### Test coverage
+
+The concurrency test suite covers six scenarios:
+
+- **Concurrent bookings:** Competing buyers cannot oversell available ticket inventory.
+- **Idempotency:** Retrying a booking with the same idempotency key creates only one booking.
+- **Payment rollback:** Failed payments do not create bookings or reduce available inventory.
+- **Invalid quantities:** Zero, negative or otherwise invalid quantities are rejected without changing inventory.
+- **Insufficient inventory:** Booking more tickets than are available is rejected without modifying inventory.
+- **Independent requests:** Separate booking requests with different idempotency keys are processed independently.
+
+### Create the test database (Docker only)
+
+```bash
+docker compose -f ../docker-compose.yml exec db \
+  psql -U postgres -c "CREATE DATABASE tickets_test;"
+```
+
+This step is optional if the test database already exists. Prisma can also create it when the PostgreSQL user has sufficient privileges.
+
+### Run tests
 
 ```bash
 export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/tickets_test?schema=public"
@@ -194,6 +233,7 @@ unset DATABASE_URL
 ```
 
 For Neon, replace the URL with your test branch's connection string.
+
 
 ## Trade-offs and decisions
 
@@ -240,7 +280,7 @@ None of this is implemented. The rule throughout: PostgreSQL makes the final inv
 
 These are design targets and have not been load tested: about 1M daily users, 50k concurrent users, 99.99% availability and booking p95 under 500 ms.
 
-- **Availability:** multiple API instances across zones, a standby database with automatic failover, backups, monitoring and a standby region
-- **Traffic spikes:** a waiting room, connection pooling and catalog caching
+- **Availability:** multiple API instances across zones, a standby database with automatic failover, backups, monitoring and a standby region (about 52 minutes of downtime a year)
+- **Traffic spikes:** a waiting room, connection pooling (PgBouncer as a future addition) and catalog caching
 - **Latency:** short transactions, lock timeouts, and the API hosted near the database
 - **Global users:** a CDN for the frontend and read replicas for browsing
