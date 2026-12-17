@@ -20,9 +20,13 @@ router.get(
 // GET /api/bookings - List the latest bookings.
 router.get(
   "/bookings",
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const bookings = await bookingService.getRecentBookings();
+      const userId =
+        typeof req.query.userId === "string" && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : undefined;
+      const bookings = await bookingService.getRecentBookings(userId);
       res.json({ bookings });
     } catch (err) {
       next(err);

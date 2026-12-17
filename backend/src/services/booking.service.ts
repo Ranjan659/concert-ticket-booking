@@ -18,11 +18,13 @@ export class BookingService {
     });
   }
 
-  async getRecentBookings() {
+  async getRecentBookings(userId?: string) {
+    console.log({userId})
     return prisma.booking.findMany({
+      where: userId? {userId}: undefined,
       include: { tier: true },
       orderBy: { createdAt: "desc" },
-      take: 20,
+      take: userId? undefined: 20,
     });
   }
 
