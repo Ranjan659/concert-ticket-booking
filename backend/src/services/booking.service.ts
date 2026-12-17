@@ -184,6 +184,7 @@ export class BookingService {
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        maxWait: 15000,
         timeout: 10000,
       },
     );
