@@ -12,29 +12,20 @@ An end-to-end concert ticket booking app where users around the world can view t
 
 Users are mocked, payments are simulated and prices are in USD.
 
-**Stack:** Node.js, Express, TypeScript, PostgreSQL (Neon or Docker), Prisma, Vitest, Supertest. React and TypeScript for the frontend.
+**Stack:** Node.js, Express, TypeScript, PostgreSQL (Neon or Docker), Prisma, Vitest, Supertest. React, TypeScript, Vite and Tailwind CSS for the frontend.
 
-## What is done
+## Features
 
-- [x] PostgreSQL schema and seed data for the three tiers
-- [x] APIs for tickets, bookings and health checks
-- [x] Booking in a single transaction with row-level locking
-- [x] Idempotency keys, so retries do not create duplicate bookings
-- [x] Simulated payment success and failure
-- [x] Integration tests for concurrency, idempotency and rollback
-
-## What is planned for the frontend
-
-- [ ] Ticket catalog with prices and remaining quantities
-- [ ] Quantity selection and booking
-- [ ] Mock users to act as different buyers
-- [ ] Reuse of the same idempotency key when retrying a booking
-- [ ] Clear loading, sold-out, payment failure and network error states
-- [ ] Recent bookings list
+- Ticket catalog with prices and remaining quantities
+- Booking one or more tickets from a tier
+- Mock buyers from different countries
+- Recent confirmed bookings, refreshed every 5 seconds
+- Simulated payment success and failure
+- No overselling and no duplicate bookings on retry
 
 ## Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 20.19+ and npm
 - One database option: a [Neon](https://neon.tech) account, or Docker with Docker Compose
 
 ## Running the application
@@ -52,7 +43,7 @@ cp .env.example .env
 
 **Option A: Neon (used during development)**
 
-Create a Neon project and copy its direct connection string (the host without `-pooler`) into `backend/.env`:
+Create a Neon project and copy its **direct** connection string (the host without `-pooler`) into `backend/.env`:
 
 ```bash
 PORT=3000
@@ -86,6 +77,18 @@ npm run dev
 ```
 
 The API runs at `http://localhost:3000`. Check it at `/health`.
+
+### 4. Start the frontend
+
+In a second terminal, from the project root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the URL Vite prints, usually `http://localhost:5173`. The frontend calls `http://localhost:3000/api`; to change this, set `VITE_API_URL` in `frontend/.env`.
 
 ## API
 
@@ -142,6 +145,12 @@ Errors have the form `{ "error": { "code": "...", "message": "..." } }`:
 - **Business errors** (invalid quantity, unknown tier, not enough tickets, declined payment) happen before any inventory change. The error is saved against the key, so a retry with that key gets the same answer. A new attempt needs a new key.
 - **Unexpected errors** (such as a lost database connection) roll back the whole transaction, so the same key can safely be retried.
 
+## Frontend behaviour
+
+- **Safe retries:** if a booking's outcome is unknown (network or server error), pressing Confirm again reuses the same idempotency key, as long as the choices are unchanged and the page stays open. A definite answer starts a fresh key.
+- **Availability:** refreshed every 5 seconds and after each booking attempt. The server makes the final check.
+- **Feedback:** loading, submitting, success and error states; sold-out tiers are disabled.
+
 ## Testing
 
 The tests delete all bookings and idempotency keys, so use a separate database: a separate Neon branch, or a `tickets_test` database with Docker.
@@ -164,8 +173,10 @@ For Neon, replace the URL with your test branch's connection string.
 | Idempotency stored in the database | Works across restarts and instances | Extra database work per booking |
 | Quantity counter over seat records | Simple | No assigned seating |
 | Single write database | Consistent inventory | Slower writes for distant users |
+| Polling over WebSockets | Simple to build and run | Up to 5 s stale; too much traffic at 50k users without caching |
+| Tailwind CSS over hand-written CSS | Little custom CSS to maintain | Long class lists and a build dependency |
 | Monolith over microservices | Easy to run and understand | Parts cannot be scaled separately |
-| `maxWait` of 15 s | Bursts queue instead of failing | Slow requests can far exceed the 500 ms target |
+| maxWait of 15 s | Bursts queue instead of failing | Slow requests can far exceed the 500 ms target |
 
 Payment is simulated while the lock is held. With a real provider, tickets would be reserved first, paid for outside the transaction, then confirmed or released.
 
