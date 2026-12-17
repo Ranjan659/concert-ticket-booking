@@ -1,41 +1,50 @@
-import { useEffect, useState, useCallback } from 'react';
-import { GLOBAL_MOCK_USERS } from './types';
-import type { Booking, MockUser, TicketTier } from './types';
-import { fetchRecentBookings, fetchTickets } from './api/ticketApi';
-import { TicketCatalog } from './components/TicketCatalog';
-import { BookingForm } from './components/BookingForm';
+import { useEffect, useState, useCallback } from "react";
+import { GLOBAL_MOCK_USERS } from "./types";
+import type { Booking, MockUser, TicketTier } from "./types";
+import {
+  fetchRecentBookings,
+  fetchTickets,
+  fetchUserBookings,
+} from "./api/ticketApi";
+import { TicketCatalog } from "./components/TicketCatalog";
+import { BookingForm } from "./components/BookingForm";
 
 export function App() {
   const [tiers, setTiers] = useState<TicketTier[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [selectedTierId, setSelectedTierId] = useState<string>('VIP');
-  const [currentUser, setCurrentUser] = useState<MockUser>(GLOBAL_MOCK_USERS[0]);
+  const [myBookings, setMyBookings] = useState<Booking[]>([]);
+  const [selectedTierId, setSelectedTierId] = useState<string>("VIP");
+  const [currentUser, setCurrentUser] = useState<MockUser>(
+    GLOBAL_MOCK_USERS[0],
+  );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [ticketList, bookingList] = await Promise.all([
+      const [ticketList, bookingList, userBookingList] = await Promise.all([
         fetchTickets(),
         fetchRecentBookings(),
+        fetchUserBookings(currentUser.id),
       ]);
       setTiers(ticketList);
       setBookings(bookingList);
+      setMyBookings(userBookingList);
       setError(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to reach backend server.'
+        err instanceof Error ? err.message : "Unable to reach backend server.",
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUser.id]);
 
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 5000);
-    return () => clearInterval(interval);
-  }, [loadData]);
+useEffect(() => {
+  loadData();
+  const interval = setInterval(loadData, 5000);
+  return () => clearInterval(interval);
+}, [loadData]);
 
   const selectedTier = tiers.find((t) => t.id === selectedTierId) || tiers[0];
 
@@ -64,7 +73,7 @@ export function App() {
               value={currentUser.id}
               onChange={(e) => {
                 const found = GLOBAL_MOCK_USERS.find(
-                  (u) => u.id === e.target.value
+                  (u) => u.id === e.target.value,
                 );
                 if (found) setCurrentUser(found);
               }}
@@ -106,7 +115,7 @@ export function App() {
               </div>
               <TicketCatalog
                 tiers={tiers}
-                selectedTierId={selectedTier?.id || ''}
+                selectedTierId={selectedTier?.id || ""}
                 onSelectTier={setSelectedTierId}
               />
             </section>
@@ -120,26 +129,28 @@ export function App() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 className="mb-3 text-lg font-semibold text-slate-900">
-                  Recent Confirmed Bookings
+                  My Tickets ({currentUser.name})
                 </h2>
-                {bookings.length === 0 ? (
+                {myBookings.length === 0 ? (
                   <p className="text-sm text-slate-500">
-                    No bookings yet. Be the first to reserve!
+                    You haven&apos;t purchased any tickets yet.
                   </p>
                 ) : (
-                  <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                    {bookings.map((b) => (
+                  <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+                    {myBookings.map((b) => (
                       <li
                         key={b.id}
                         className="flex items-center justify-between py-2.5 text-sm"
                       >
                         <div className="text-slate-600">
                           <strong className="text-slate-900">
-                            {b.userName}
-                          </strong>{' '}
-                          booked {b.quantity}x {b.tier?.name || b.tierId}
+                            {b.quantity}x {b.tier?.name || b.tierId}
+                          </strong>{" "}
+                          <span className="text-xs text-slate-400">
+                            Ref: {b.id.slice(0, 8)}
+                          </span>
                         </div>
-                        <span className="ml-3 shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                        <span className="ml-3 shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
                           ${b.totalPriceUsd} USD
                         </span>
                       </li>

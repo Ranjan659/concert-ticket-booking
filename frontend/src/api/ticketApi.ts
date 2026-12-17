@@ -29,6 +29,17 @@ export async function fetchTickets(): Promise<TicketTier[]> {
   return data.tickets;
 }
 
+export async function fetchUserBookings(userId: string): Promise<Booking[]> {
+  const res = await fetch(
+    `${API_BASE}/bookings?userId=${encodeURIComponent(userId)}`
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error?.message || 'Failed to load your bookings.');
+  }
+  return data.bookings;
+}
+
 export async function fetchRecentBookings(): Promise<Booking[]> {
   const res = await fetch(`${API_BASE}/bookings`);
   const data = await res.json();
