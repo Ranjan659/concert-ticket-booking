@@ -143,11 +143,14 @@ curl -X POST http://localhost:3000/api/bookings \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: booking-request-001" \
   -d '{
-    "userId": "usr-np-01",
+    "userId": "usr-np-04",
+    "userName": "Aarav Sharma",
     "tierId": "VIP",
     "quantity": 2
   }'
 ```
+
+Running this again replays the first response. Use a new key to make another booking.
 
 Add `"simulatePaymentFailure": true` to simulate a declined payment.
 
@@ -207,12 +210,12 @@ The tests delete all bookings and idempotency keys, so use a separate database: 
 
 The concurrency test suite covers six scenarios:
 
-- **Concurrent bookings:** Competing buyers cannot oversell available ticket inventory.
-- **Idempotency:** Retrying a booking with the same idempotency key creates only one booking.
-- **Payment rollback:** Failed payments do not create bookings or reduce available inventory.
-- **Invalid quantities:** Zero, negative or otherwise invalid quantities are rejected without changing inventory.
-- **Insufficient inventory:** Booking more tickets than are available is rejected without modifying inventory.
-- **Independent requests:** Separate booking requests with different idempotency keys are processed independently.
+- **Concurrent bookings:** 25 buyers compete for 5 VIP tickets and only 5 succeed.
+- **Multi-ticket orders:** Competing group orders are never partially filled.
+- **Payment failure:** No booking is created and inventory is unchanged.
+- **Duplicate retries:** Simultaneous requests with the same idempotency key create one booking.
+- **Key reuse:** The same key with a different payload is rejected.
+- **Invalid quantities:** Negative, zero and decimal values are rejected.
 
 ### Create the test database (Docker only)
 
@@ -278,9 +281,9 @@ None of this is implemented. The rule throughout: PostgreSQL makes the final inv
 
 ## Scaling and availability
 
-These are design targets and have not been load tested: about 1M daily users, 50k concurrent users, 99.99% availability and booking p95 under 500 ms.
+These are design targets and have not been load tested: about 1M daily users, 50k concurrent users, 99.99% availability (about 52 minutes of downtime a year) and booking p95 under 500 ms.
 
-- **Availability:** multiple API instances across zones, a standby database with automatic failover, backups, monitoring and a standby region (about 52 minutes of downtime a year)
+- **Availability:** multiple API instances across zones, a standby database with automatic failover, backups, monitoring and a standby region
 - **Traffic spikes:** a waiting room, connection pooling (PgBouncer as a future addition) and catalog caching
 - **Latency:** short transactions, lock timeouts, and the API hosted near the database
 - **Global users:** a CDN for the frontend and read replicas for browsing
