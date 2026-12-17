@@ -23,6 +23,37 @@ Users are mocked, payments are simulated and prices are in USD.
 - Simulated payment success and failure
 - No overselling and no duplicate bookings on retry
 
+## Project structure
+
+```
+concert-ticket-booking/
+├── backend/
+│   ├── prisma/            # Database schema and seed data
+│   ├── src/
+│   │   ├── routes/        # HTTP handling and input validation
+│   │   ├── services/      # Booking rules, transactions and locking
+│   │   ├── middlewares/   # Central error handling
+│   │   ├── types/         # Shared types and errors
+│   │   ├── db.ts          # Single Prisma client
+│   │   └── index.ts       # App setup
+│   └── tests/             # Integration tests
+├── frontend/
+│   └── src/
+│       ├── api/           # All calls to the backend
+│       ├── components/    # Ticket catalog and booking form
+│       ├── App.tsx        # Page state and layout
+│       └── types.ts       # Types and mock users
+├── docker-compose.yml     # Local PostgreSQL
+└── README.md
+```
+
+**Why this structure**
+
+- **Separate `backend` and `frontend`:** each has its own dependencies and can be deployed on its own.
+- **Routes and services:** concurrency logic lives in one place and does not depend on HTTP, so a queue worker could reuse it.
+- **One API module in the frontend:** request and error handling stay out of the UI components.
+- **Kept small:** no extra layers that an app of this size does not need.
+
 ## Prerequisites
 
 - Node.js 20.19+ and npm
@@ -186,6 +217,24 @@ Payment is simulated while the lock is held. With a real provider, tickets would
 - `GET /api/bookings` shows every user's recent bookings, for demo purposes
 - Idempotency keys are stored indefinitely; production would expire them
 - No rate limiting or per-user ticket limit
+
+## How this would evolve at scale
+
+None of this is implemented. The rule throughout: PostgreSQL makes the final inventory decision.Caches and queues reduce load but never decide whether a ticket is sold.
+
+**1. Cache the catalog (Redis).** Serve `GET /api/tickets` from a cache with a short expiry, refreshed after a booking commits. Displayed stock may be slightly stale; bookings still lock and check the database.
+
+**2. Add a waiting room.** Admit users at a rate the database can handle. This limits traffic without changing the booking logic.
+
+**3. Queue booking requests.** The API puts the request on a queue and returns `202 Accepted` with an ID. Workers run the same booking service, and the client polls for the result.
+
+- Queues can deliver a message twice, so the idempotency key is still required.
+- Limiting workers per tier reduces lock waiting, but the row lock stays as the safety net.
+- The API and frontend must handle a "pending" state.
+
+**4. Reserve before payment.** In one short transaction, lock the tier, reduce stock and create a reservation with an expiry. Take payment with no lock held. Then confirm, or release the stock if payment fails or time runs out. Confirming and expiring must each check the reservation is still pending, so only one can win.
+
+**5. Split a popular tier into buckets.** Store its stock in several rows (for example 10 rows of 500), so buyers lock different rows. An order that needs several buckets locks them in a fixed order to avoid deadlocks, and checks them all before reporting sold out.
 
 ## Scaling and availability
 
