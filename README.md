@@ -24,6 +24,7 @@ Users are mocked, payments are simulated and prices are in USD.
 - Recent confirmed bookings, refreshed every 5 seconds
 - Simulated payment success and failure
 - No overselling and no duplicate bookings on retry
+- "My Tickets" view showing the active buyer's own bookings
 
 ## Project structure
 
@@ -129,7 +130,7 @@ Open the URL Vite prints, usually `http://localhost:5173`. The frontend calls `h
 | --- | --- | --- |
 | GET | `/health` | Health check |
 | GET | `/api/tickets` | Tiers, prices and remaining inventory |
-| GET | `/api/bookings` | 20 most recent bookings |
+| GET | `/api/bookings` | 20 most recent bookings (pass `?userId=<id>` to filter to one buyer's tickets) |
 | POST | `/api/bookings` | Create a booking (needs an `Idempotency-Key` header) |
 
 ```json
@@ -150,9 +151,17 @@ curl -X POST http://localhost:3000/api/bookings \
   }'
 ```
 
+
+
 Running this again replays the first response. Use a new key to make another booking.
 
 Add `"simulatePaymentFailure": true` to simulate a declined payment.
+
+### Get a buyer's own tickets
+
+```bash
+curl "http://localhost:3000/api/bookings?userId=usr-np-01"
+```
 
 `userId`, `userName` and `tierId` must be non-empty strings, `quantity` a whole number of at least 1, and `Idempotency-Key` at most 255 characters.
 
@@ -196,6 +205,7 @@ Errors have the form `{ "error": { "code": "...", "message": "..." } }`:
 
 ## Frontend behaviour
 
+- **My Tickets:** switching the active buyer immediately re-fetches and polls that user's confirmed bookings via `GET /api/bookings?userId=<id>`.
 - **Safe retries:** if a booking's outcome is unknown (network or server error), pressing Confirm again reuses the same idempotency key, as long as the choices are unchanged and the page stays open. A definite answer starts a fresh key.
 - **Availability:** refreshed every 5 seconds and after each booking attempt. The server makes the final check.
 - **Feedback:** loading, submitting, success and error states; sold-out tiers are disabled.
@@ -256,7 +266,7 @@ Payment is simulated while the lock is held. With a real provider, tickets would
 
 ## Known limitations
 
-- No authentication, so `userId` is trusted as sent
+- No authentication, so `userId` (including `?userId` filtering on `GET /api/bookings`) is trusted as sent
 - `GET /api/bookings` shows every user's recent bookings, for demo purposes
 - Idempotency keys are stored indefinitely; production would expire them
 - No rate limiting or per-user ticket limit
